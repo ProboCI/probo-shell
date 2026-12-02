@@ -1,13 +1,13 @@
 shellSecret: SECRET
 shellAuthQuery: auth
 server.port: 3015
-server.host: 127.0.0.1
+server.host: 0.0.0.0
 dockerConfig:
   socketPath: '/var/run/docker.sock'
   version: 'v1.44'
-ssl: {}
 logging:
   enabled: false
+  level: info
   path: /var/log/probo-shell/probo-shell.log
   period: 1d
   count: 7
@@ -40,4 +40,4 @@ operations:
 sanitizeStrings:
   - pattern: 'probo-container-[\w|\d]*:'
     replacement: 'probo-shell:'
-  - pattern: '127.0.0.1(:\d*)'
+  - pattern: '127\.0\.0\.1(:\d*)'

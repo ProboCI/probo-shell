@@ -1,0 +1,13 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #101318;
+  overflow: hidden;
+}
+
+/* Offsets rather than padding, so the fit addon measures the usable area. */
+#terminal {
+  position: absolute;
+  inset: 8px 4px 4px 10px;
+}

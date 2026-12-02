@@ -14,22 +14,21 @@
 # limitations under the License.
 #
 
-FROM node:22-alpine
-USER root
+# No native modules or Docker CLI are needed: sessions use the Docker Engine
+# API over the mounted socket, so this builds for any architecture as-is.
+FROM node:24-alpine
 
-RUN apk add python3 make build-base
-
-RUN wget https://download.docker.com/linux/static/stable/x86_64/docker-29.1.2.tgz \
-  && tar -xvzf docker-29.1.2.tgz \
-  && cp docker/* /usr/bin/
-
-RUN mkdir -p /home/probo/app
-COPY . /home/probo/app
-
-RUN cd /home/probo/app/ && npm install --omit=dev
-
+ENV NODE_ENV=production
 WORKDIR /home/probo/app
 
+# Install dependencies first so code changes don't invalidate this layer.
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
+
+COPY . .
+
+# Runs as root: the mounted Docker socket is root-equivalent either way, and
+# its group ID differs between hosts.
 EXPOSE 3015
 
 CMD ["sh", "/home/probo/app/bin/startup.sh"]
