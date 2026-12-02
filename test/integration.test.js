@@ -24,6 +24,9 @@ const settings = {
   sanitizeRules: [{ pattern: 'hidden-[a-z]+', replacement: '<gone>' }],
 };
 
+let motdMessages = [];
+const motd = { current: () => motdMessages };
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const token = (data = { containerName }, options = { expiresIn: '5m' }) =>
   jwt.sign({ data: JSON.stringify(data) }, SECRET, options);
@@ -60,8 +63,11 @@ describe('probo-shell against Docker', { skip: !dockerAvailable && 'Docker is no
       reconnection: false,
     });
     const client = { socket, output: '', events: [] };
-    socket.on('output', (data) => (client.output += data));
-    for (const name of ['status', 'exit', 'session-error', 'connect_error']) {
+    socket.on('output', (data) => {
+      if (!client.output) client.events.push(['first-output']);
+      client.output += data;
+    });
+    for (const name of ['motd', 'status', 'exit', 'session-error', 'connect_error']) {
       socket.on(name, (payload) => client.events.push([name, payload]));
     }
     client.waitFor = async (predicate, timeout = 8000) => {
@@ -82,7 +88,7 @@ describe('probo-shell against Docker', { skip: !dockerAvailable && 'Docker is no
     // Init reaps orphaned children, as a real container's PID 1 would; `sleep` alone leaves zombies.
     await docker.createContainer({ name: containerName, Image: 'alpine:3', Cmd: ['sleep', 'infinity'], HostConfig: { Init: true } });
     const log = bunyan.createLogger({ name: 'probo-shell-test', level: 'fatal' });
-    shell = createShellServer({ settings, docker, log });
+    shell = createShellServer({ settings, docker, log, motd });
     const { port } = await shell.listen(0, '127.0.0.1');
     url = `http://127.0.0.1:${port}`;
   });
@@ -145,6 +151,22 @@ describe('probo-shell against Docker', { skip: !dockerAvailable && 'Docker is no
     await other.close();
     socket.close();
     await assertNothingLeftRunning(1000);
+  });
+
+  it('sends the message of the day before any output', async () => {
+    motdMessages = [{ level: 'warning', text: 'Maintenance tonight' }];
+    try {
+      const client = open(`?auth=${token()}`);
+      client.socket.emit('input', 'echo after-motd\r');
+      await client.waitFor((c) => c.output.includes('after-motd'));
+      const names = client.events.map(([name]) => name);
+      assert.ok(names.indexOf('motd') !== -1 && names.indexOf('motd') < names.indexOf('first-output'), names.join(','));
+      assert.deepEqual(client.events.find(([name]) => name === 'motd')[1], motdMessages);
+      client.socket.disconnect();
+    }
+    finally {
+      motdMessages = [];
+    }
   });
 
   it('reports the exit and sanitizes output', async () => {

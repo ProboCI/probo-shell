@@ -1,6 +1,7 @@
 import Docker from 'dockerode';
 import { loadConfig, resolveSettings } from './lib/config.js';
 import { createLogger } from './lib/logger.js';
+import { createMotd } from './lib/motd.js';
 import { createShellServer } from './lib/server.js';
 
 process.title = 'probo-shell';
@@ -16,7 +17,9 @@ catch (error) {
 
 const log = createLogger(settings.logging);
 const docker = new Docker(settings.docker);
-const shell = createShellServer({ settings, docker, log });
+const motd = createMotd({ settings: settings.motd, log: log.child({ component: 'motd' }) });
+const shell = createShellServer({ settings, docker, log, motd });
+motd.start();
 
 process.on('unhandledRejection', (error) => {
   log.error({ err: error }, 'unhandled promise rejection');
@@ -34,6 +37,7 @@ async function shutdown(signal) {
   log.info({ signal, sessions: shell.sessions.size }, 'shutting down');
   // Docker sends SIGKILL 10s after SIGTERM by default.
   setTimeout(() => process.exit(1), 8000).unref();
+  motd.stop();
   await shell.close();
   process.exit(0);
 }

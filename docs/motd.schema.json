@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Probo Shell message of the day feed",
+  "description": "Response body for the URL in probo-shell's motd.url setting. probo-shell sends GET requests with Accept: application/json (plus any motd.headers, such as an Authorization header) every motd.refresh (60s by default). Respond 200 with this JSON, or 204 with no body when there are no messages. Any other status, a response over 64 KB, or no response within 5 seconds counts as a failed fetch, and probo-shell keeps showing the last messages it received. Messages are shown when a terminal opens, above the shell prompt or log output.",
+  "type": "object",
+  "required": ["messages"],
+  "properties": {
+    "messages": {
+      "description": "Messages in display order. An empty array clears the message of the day. When a terminal opens, probo-shell shows at most 5 messages that are active at that moment, in this order, after the fixed motd.text from its own config if one is set. A message that fails validation is skipped and logged by probo-shell; the others are still shown.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/message" }
+    }
+  },
+  "$defs": {
+    "message": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "description": "Plain text. Use \\n for line breaks; long lines are wrapped to the terminal width. Tabs become 4 spaces. Terminal escape sequences and control characters are removed, so color and formatting cannot be set here. Text over 1000 characters is cut off.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "level": {
+          "description": "Sets the color of the bar beside the message: info is cyan, warning is yellow, and critical is red with bold text. A missing or null level means info.",
+          "enum": ["info", "warning", "critical", null],
+          "default": "info"
+        },
+        "startsAt": {
+          "description": "The message is not shown before this time. RFC 3339 date-time that includes a time zone, such as 2026-12-05T02:00:00Z or 2026-12-05T02:00:00+00:00 (PHP's date('c') format). Missing or null means it is shown right away.",
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "endsAt": {
+          "description": "The message stops being shown at this time, even if probo-shell can no longer reach the feed. Same format as startsAt. Missing or null means it is shown until the feed stops including it.",
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": true,
+      "$comment": "Other properties, such as an id or author, are ignored by probo-shell, so the feed can carry its own bookkeeping."
+    }
+  },
+  "examples": [
+    {
+      "messages": [
+        {
+          "id": 42,
+          "level": "warning",
+          "text": "Scheduled maintenance: Saturday, December 5, 02:00-04:00 UTC.\nBuilds started during this window will be queued until it ends.",
+          "startsAt": "2026-12-01T00:00:00Z",
+          "endsAt": "2026-12-05T04:00:00Z"
+        },
+        {
+          "id": 43,
+          "level": "info",
+          "text": "Changes made in this shell are lost when the build is rebuilt or reaped.",
+          "startsAt": null,
+          "endsAt": null
+        }
+      ]
+    },
+    {
+      "messages": []
+    }
+  ]
+}

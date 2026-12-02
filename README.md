@@ -59,10 +59,48 @@ Configuration is loaded in layers, with later layers winning: `defaults.yaml`, t
 | `logging.path` | Log file path. The directory is created if missing. | `/var/log/probo-shell/probo-shell.log` |
 | `logging.period` | Rotation period, such as `1d` or `1h` | `1d` |
 | `logging.count` | Number of rotated files to keep | `7` |
+| `motd.url` | JSON feed with the message of the day (see below). Empty means no feed. | `''` |
+| `motd.refresh` | How often to fetch the feed: seconds, or `30s`, `5m`, `1h` (at least `10s`) | `60s` |
+| `motd.headers` | Headers sent with each feed request, such as `Authorization: 'Bearer <token>'` | `{}` |
+| `motd.text` | A fixed message shown in every terminal, before any from the feed | `''` |
 
 Every session is logged with its container, build, project, organization, user ID and name, client address, operation, and how it ended.
 
 For local development, create a `shell.yaml` file (gitignored) with at least a `shellSecret`.
+
+### Message of the day
+
+When a terminal opens, Probo Shell can show messages above the prompt or log output. Each message gets a colored bar for its level: cyan for info, yellow for warning, and red for critical. The messages come from `motd.text` and from a JSON feed at `motd.url`, which another service (such as Gizmo) provides:
+
+```yaml
+motd:
+  url: https://gizmo.example.com/api/shell-motd
+  refresh: 60s
+  headers:
+    Authorization: 'Bearer <token>'
+```
+
+The feed format and HTTP behavior are defined in [docs/motd.schema.json](docs/motd.schema.json). In short:
+
+- Respond to `GET` with `200` and a body like this, or with `204` when there are no messages:
+
+  ```json
+  {
+    "messages": [
+      {
+        "level": "warning",
+        "text": "Scheduled maintenance: Saturday, December 5, 02:00-04:00 UTC.\nBuilds will be queued until it ends.",
+        "startsAt": "2026-12-01T00:00:00Z",
+        "endsAt": "2026-12-05T04:00:00Z"
+      }
+    ]
+  }
+  ```
+
+- `text` is required plain text, up to 1000 characters. Escape sequences and control characters are removed. `level` (`info`, `warning`, or `critical`; info by default), `startsAt`, and `endsAt` are optional and may be `null`. Times must include a time zone. Other fields are ignored.
+- At most 5 active messages are shown, in feed order. An invalid message is skipped and logged.
+- The feed is fetched in the background, so opening a terminal never waits on it. If a fetch fails (an error status, a timeout after 5 seconds, a body over 64 KB, or invalid JSON), the last messages received keep being shown until their `endsAt`. Probo Shell logs one warning per outage.
+- Messages are not shown again when a session restarts in the same browser tab unless they have changed.
 
 ### Run Locally
 
@@ -104,6 +142,8 @@ lib/operations.js    op / log-length -> command
 lib/session.js       One TTY exec session in a container, including cleanup
 lib/server.js        Express (static files, /healthz) + Socket.IO
 lib/sanitize.js      Output scrubbing
+lib/motd.js          Message of the day: fixed text plus a polled JSON feed
+docs/                motd.schema.json, the feed format for motd.url
 lib/logger.js        Bunyan logger (stdout or rotating file)
 public/              Browser client (xterm.js, served from node_modules)
 defaults.yaml        Default configuration

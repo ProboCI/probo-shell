@@ -37,6 +37,16 @@ operations:
     - 'tail'
     - '-F'
     - '/var/log/php/error.log'
+# Message of the day, shown at the top of every terminal. See README.md.
+motd:
+  # JSON feed in the format of docs/motd.schema.json. Empty means no feed.
+  url: ''
+  # How often to fetch the feed.
+  refresh: 60s
+  # Sent with each request, e.g. Authorization: 'Bearer <token>'.
+  headers: {}
+  # A fixed message shown in every terminal, before any from the feed.
+  text: ''
 sanitizeStrings:
   - pattern: 'probo-container-[\w|\d]*:'
     replacement: 'probo-shell:'
