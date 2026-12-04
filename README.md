@@ -70,17 +70,19 @@ For local development, create a `shell.yaml` file (gitignored) with at least a `
 
 ### Message of the day
 
-When a terminal opens, Probo Shell can show messages above the prompt or log output. Each message gets a colored bar for its level: cyan for info, yellow for warning, and red for critical. The messages come from `motd.text` and from a JSON feed at `motd.url`, which another service (such as Gizmo) provides:
+When a terminal opens, Probo Shell can show messages above the prompt or log output. Each message gets a colored bar for its level: cyan for info, yellow for warning, and red for critical. The messages come from `motd.text` and from a JSON feed at `motd.url`.
+
+Gizmo provides the feed: administrators manage the messages at **ProboCI → Shell Message of the Day** (`/admin/app/probo/shell-motd`), and that page shows the exact config to use. If a Feed Token is set in Gizmo's settings, send it in `X-Probo-Token`:
 
 ```yaml
 motd:
-  url: https://gizmo.example.com/api/shell-motd
+  url: https://gizmo.probo.ci/api/probo/shell-motd
   refresh: 60s
   headers:
-    Authorization: 'Bearer <token>'
+    X-Probo-Token: '<Feed Token from Gizmo settings>'
 ```
 
-The feed format and HTTP behavior are defined in [docs/motd.schema.json](docs/motd.schema.json). In short:
+Any other service can provide the feed instead. The format and HTTP behavior are defined in [docs/motd.schema.json](docs/motd.schema.json). In short:
 
 - Respond to `GET` with `200` and a body like this, or with `204` when there are no messages:
 
